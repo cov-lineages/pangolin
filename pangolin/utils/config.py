@@ -27,8 +27,6 @@ KEY_EXPANDED_LINEAGE="expanded_lineage"
 
 KEY_CONSTELLATION_FILES="constellation_files"
 KEY_USHER_PB = "usher_pb"
-KEY_PLEARN_MODEL = "plearn_model"
-KEY_PLEARN_HEADER = "plearn_header"
 KEY_DESIGNATION_CACHE="designation_cache"
 KEY_ASSIGNMENT_CACHE = "assignment_cache"
 KEY_INPUT_COMPRESSION_TYPE = "compression_type"
@@ -59,9 +57,7 @@ HEADER_FIELD_MAP = {
     "name":"taxon",
     "scorpio_constellations":"scorpio_call",
     "designated":"is_designated",
-    "usher_note":"note",
-    "pangolearn_note":"note"
-
+    "usher_note":"note"
 }
 
 # File names 
@@ -69,14 +65,13 @@ DESIGNATION_CACHE_FILE = "lineages.hash.csv"
 ALIAS_FILE = "alias_key.json"
 USHER_ASSIGNMENT_CACHE_FILE = "usher_assignments.cache.csv.gz"
 
-pangolearn_files = {
-    "randomForest_v1.joblib":KEY_PLEARN_MODEL,
-    "randomForestHeaders_v1.joblib":KEY_PLEARN_HEADER
-    }
+# pangoLEARN model files found in older pangolin-data releases; no longer used
+PANGOLEARN_MODEL_FILES = ["randomForest_v1.joblib", "randomForestHeaders_v1.joblib"]
+
 usher_files = {
     "lineageTree.pb":KEY_USHER_PB
     }
 
 # Dependencies
 dependency_list = ["gofasta","minimap2","snakemake"]
-module_list = ["Bio","sklearn","pandas","joblib","pangoLEARN","constellations"]
+module_list = ["Bio","constellations"]

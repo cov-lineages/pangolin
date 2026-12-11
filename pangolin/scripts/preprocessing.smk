@@ -6,6 +6,7 @@ import os
 from pangolin.utils.log_colours import green,cyan
 from pangolin.utils.preprocessing import *
 from pangolin.utils.config import *
+from pangolin.utils.dependency_checks import gofasta_toma_options
 
 rule all:
     input:
@@ -27,20 +28,17 @@ rule align_to_reference:
     log:
         os.path.join(config[KEY_TEMPDIR], "logs/minimap2_sam.log")
     run:
+        toma_options = gofasta_toma_options(params.trim_start, params.trim_end, workflow.cores, input.reference)
         # the first line of this streams through the fasta and replaces '-' in sequences with empty strings
         # this could be replaced by a python script later
         #  {{ gsub(" ","_",$0); }} {{ gsub(",","_",$0); }}
         shell_command =  """ | awk '{{ if ($0 !~ /^>/) {{ gsub("-", "",$0); }} print $0; }}'   | \
             awk '{{ {{ gsub(" ", "_",$0); }} {{ gsub(",", "_",$0); }} print $0; }}'  | \
+            awk '/^>/ {{ keep = !seen[$0]++ }} keep' | \
             minimap2 -a -x asm20 --sam-hit-only --secondary=no --score-N=0  -t  {workflow.cores} {input.reference:q} - -o {params.sam:q} &> {log:q} 
             gofasta sam toMultiAlign \
                 -s {params.sam:q} \
-                -t {workflow.cores} \
-                --reference {input.reference:q} \
-                --trimstart {params.trim_start} \
-                --trimend {params.trim_end} \
-                --trim \
-                --pad > '{output.fasta}'
+                {toma_options} > '{output.fasta}'
             """
         
         #if input is plaintext, pipe in the contents, otherwise prepend with decompressor

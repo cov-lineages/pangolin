@@ -43,29 +43,6 @@ def usher_parsing(usher_result,output_report):
                 
                 fw.write(f"{name},{lineage},{conflict},{histogram_note}\n")
 
-def pangolearn_parsing(pangolearn_result,output_report):
-    """
-    Parsing the output of pangolearn inference into a lineage report with columns
-    hash, lineage, conflict, ambiguity_score, pangolearn_note
-    """
-    with open(output_report,"w") as fw:
-        fw.write("hash,lineage,conflict,ambiguity_score,pangolearn_note\n")
-
-        with open(pangolearn_result, "r") as f:
-            reader = csv.DictReader(f)
-
-            for row in reader:
-                note = ''
-                support =  round((1 - float(row["score"])), 2)
-                ambiguity_score = round(float(row['imputation_score']), 2)
-
-                non_zero_ids = row["non_zero_ids"].split(";")
-                if len(non_zero_ids) > 1:
-                    note = f"Alt assignments: {row['non_zero_ids']},{row['non_zero_scores']}"
-                
-                fw.write(f"{row['taxon']},{row['prediction']},{support},{ambiguity_score},{note}\n")
-
-
 def expand_alias(pango_lineage, alias_dict):
     if not pango_lineage or pango_lineage in ["None", None, "", UNASSIGNED_LINEAGE_REPORTED] or "/" in pango_lineage:
         return None
@@ -158,7 +135,6 @@ def generate_final_report(preprocessing_csv, inference_csv, cached_csv, alias_fi
 
     inference_csv header is:
     usher: hash,lineage,conflict,usher_note
-    pangolearn: hash,lineage,conflict,ambiguity_score,pangolearn_note
 
     cached_csv header is:
     hash,lineage,conflict,version,note
@@ -169,14 +145,12 @@ def generate_final_report(preprocessing_csv, inference_csv, cached_csv, alias_fi
     if analysis_mode == "scorpio":
         inference_dict = {}
     else:
-        # the output(s) of pangolearn/usher inference pipelines
+        # the output(s) of usher inference pipeline
         # only pass qc records present in this file
         inference_dict = get_inference_dict(inference_csv)
     cached_dict = get_cached_dict(cached_csv)
 
-    if analysis_mode == "pangolearn":
-        version = f"PLEARN-v{pango_version}"
-    elif analysis_mode == "usher":
+    if analysis_mode == "usher":
         version = f"PUSHER-v{pango_version}"
     else:
         version = f""

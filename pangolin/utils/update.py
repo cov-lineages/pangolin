@@ -95,7 +95,7 @@ def update(version_dictionary, data_dir=None):
     """
     Using the github releases API check for the latest current release
     of the set of dependencies provided e.g., pangolin, scorpio, pangolin-data and
-    constellations for complete --update and just pangolearn and constellations
+    constellations for complete --update and just pangolin-data and constellations
     for --update_data.  If pangolin-assignment has been added to the installation
     then it will be included in both --update and --update-data.
 

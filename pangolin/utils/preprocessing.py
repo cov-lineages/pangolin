@@ -8,6 +8,28 @@ import gzip
 import lzma
 
 
+def find_duplicate_names(fasta):
+    """
+    Returns {name: count} for sequence names that appear more than once in the query file.
+    Names are compared after replacing spaces and commas with underscores, as is done for
+    the alignment, so names that only differ in those characters also count as duplicates.
+    """
+    file_ending = fasta.split(".")[-1]
+    if file_ending in ["gz","gzip","tgz"]:
+        query = gzip.open(fasta, 'rt')
+    elif file_ending in ["xz","lzma"]:
+        query = lzma.open(fasta, 'rt')
+    else:
+        query = open(fasta,"r")
+
+    counts = {}
+    with query:
+        for l in query:
+            if l[0]=='>':
+                name = l.rstrip("\r\n").lstrip(">").replace(" ","_").replace(",","_")
+                counts[name] = counts.get(name, 0) + 1
+    return {name:count for name,count in counts.items() if count > 1}
+
 def create_seq_hash(seq_file,hash_map,hashed_seqs):
     """
     iterates through seq file, keeps track of seq hash
@@ -160,12 +182,17 @@ def merge_files(fasta, qc_status, scorpio_report, designated, hash_map, out_merg
         else:
             query = open(fasta,"r")
 
+        written_names = set()
         for l in query:
             if l[0]=='>':
 
                 query_record = {}
                 name = l.rstrip("\n").lstrip(">")
                 modified_name=name.replace(" ","_").replace(",","_")
+                # duplicate names: only the first sequence with each name is assigned
+                if modified_name in written_names:
+                    continue
+                written_names.add(modified_name)
                 if modified_name in name_dict:
                     query_record = info_dict[name_dict[modified_name]]
                     query_record["name"] = name
