@@ -1,8 +1,7 @@
 _program = "pangolin"
-__version__ = "4.4"
+__version__ = "4.4.1"
 
 
-__all__ = ["pangolearn",
-    "utils"]
+__all__ = ["utils"]
 
 from pangolin import *

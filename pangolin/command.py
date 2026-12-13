@@ -39,6 +39,7 @@ from pangolin.utils.initialising import *
 import pangolin.utils.io_parsing as io
 
 from pangolin.utils.report_collation import generate_final_report,get_voc_list
+from pangolin.utils.preprocessing import find_duplicate_names
 
 thisdir = os.path.abspath(os.path.dirname(__file__))
 cwd = os.getcwd()
@@ -61,11 +62,9 @@ def main(sysargs = sys.argv[1:]):
 
 
     a_group = parser.add_argument_group('Analysis options')
-    a_group.add_argument('--analysis-mode', action="store",help="""Pangolin includes multiple analysis engines: UShER and pangoLEARN.
-Scorpio is used in conjunction with pangoLEARN to curate variant of concern (VOC)-related lineage calls.
-UShER is the default and is selected using option "usher" or "accurate".
-pangoLEARN has been depreciated, but older models can be run using "pangolearn" or "fast" with "--datadir" provided.
-Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio" mode, but in this case only VOC-related lineages will be assigned. 
+    a_group.add_argument('--analysis-mode', action="store",help="""Pangolin assigns lineages with UShER, selected using option "usher" (default) or "accurate".
+Scorpio is used in conjunction with UShER to curate variant of concern (VOC)-related lineage calls.
+It is possible to skip the UShER step by selecting "scorpio" mode, but in this case only VOC-related lineages will be assigned.
 """)
     
     a_group.add_argument("--skip-designation-cache", action='store_true', default=False, help="Developer option - do not use designation cache to assign lineages.",dest="skip_designation_cache")
@@ -77,10 +76,10 @@ Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio
 
     d_group = parser.add_argument_group('Data options')
     d_group.add_argument("--update", action='store_true', default=False, help="Automatically updates to latest release of pangolin, pangolin-data, scorpio and constellations (and pangolin-assignment if it has been installed using --add-assignment-cache), then exits.")
-    d_group.add_argument("--update-data", action='store_true',dest="update_data", default=False, help="Automatically updates to latest release of constellations and pangolin-data, including the pangoLEARN model, UShER tree file and alias file (also pangolin-assignment if it has been installed using --add-assignment-cache), then exits.")
+    d_group.add_argument("--update-data", action='store_true',dest="update_data", default=False, help="Automatically updates to latest release of constellations and pangolin-data, UShER tree file and alias file (also pangolin-assignment if it has been installed using --add-assignment-cache), then exits.")
     d_group.add_argument('--add-assignment-cache', action='store_true', dest="add_assignment_cache", default=False, help="Install the pangolin-assignment repository for use with --use-assignment-cache.  This makes updates slower and makes pangolin slower for small numbers of input sequences but much faster for large numbers of input sequences.")
     d_group.add_argument('--use-assignment-cache', action='store_true', dest="use_assignment_cache", default=False, help="Use assignment cache from optional pangolin-assignment repository. NOTE: the repository must be installed by --add-assignment-cache before using --use-assignment-cache.")
-    d_group.add_argument('-d', '--datadir', action='store',dest="datadir",help="Data directory minimally containing the pangoLEARN model and header files or UShER tree. Default: Installed pangolin-data package.")
+    d_group.add_argument('-d', '--datadir', action='store',dest="datadir",help="Data directory minimally containing the UShER tree. Default: Installed pangolin-data package.")
     d_group.add_argument('--use-old-datadir', action='store_true', default=False, help="Use the data from data directory even if older than data installed via Python packages. Default: False")
     d_group.add_argument('--usher-tree', action='store', dest='usher_protobuf', help="UShER Mutation Annotated Tree protobuf file to use instead of default from pangolin-data repository or --datadir.")
     d_group.add_argument('--assignment-cache', action='store', dest='assignment_cache', help="Cached precomputed assignment file to use instead of default from pangolin-assignment repository.  Does not require installation of pangolin-assignment.")
@@ -88,7 +87,7 @@ Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio
     m_group = parser.add_argument_group('Misc options')
     m_group.add_argument("--aliases", action='store_true', default=False, help="Print Pango alias_key.json and exit.")
     m_group.add_argument("-v","--version", action='version', version=f"pangolin {__version__}")
-    m_group.add_argument("-pv","--pangolin-data-version", action='version', version=f"pangolin-data {pangolin_data.__version__}",help="show version number of pangolin data files (UShER tree and pangoLEARN model files) and exit.")
+    m_group.add_argument("-pv","--pangolin-data-version", action='version', version=f"pangolin-data {pangolin_data.__version__}",help="show version number of pangolin data files (UShER tree) and exit.")
     m_group.add_argument("--all-versions", action='store_true',dest="all_versions", default=False, help="Print all tool, dependency, and data versions then exit.")
     m_group.add_argument("--verbose",action="store_true",help="Print lots of stuff to screen")
     m_group.add_argument("-t","--threads",action="store",default=1,type=int, help="Number of threads")
@@ -109,13 +108,6 @@ Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio
 
     if args.usher:
         sys.stderr.write(cyan(f"--usher is a pangolin v3 option and is deprecated in pangolin v4.  UShER is now the default analysis mode.  Use --analysis-mode to explicitly set mode.\n"))
-    if config[KEY_ANALYSIS_MODE] == "pangolearn" or config[KEY_ANALYSIS_MODE] == "fast":
-        if args.datadir:
-            args.use_old_datadir = True
-        else:
-            sys.stderr.write(cyan(f"pangoLEARN is deprecated in pangolin v4.3.  UShER is now the only updated analysis mode.  Use --datadir to provide an older pangoLEARN model.\n"))
-            config[KEY_ANALYSIS_MODE] = "usher"
-
     setup_data(args.datadir,config[KEY_ANALYSIS_MODE], config, args.use_old_datadir)
 
     if args.add_assignment_cache:
@@ -167,8 +159,6 @@ Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio
     if config[KEY_ANALYSIS_MODE] == "scorpio":
         print(cyan(f"Warning: in `scorpio` mode only variants of concern (VOCs) defined in constellations can be assigned. `Version` column corresponds to constellation_version.\n"))
 
-    print_ram_warning(config[KEY_ANALYSIS_MODE])
-
 #   setup outdir and outfiles
     config[KEY_OUTDIR] = io.set_up_outdir(args.outdir,cwd,config[KEY_OUTDIR])
     config[KEY_OUTFILE] = io.set_up_outfile(args.outfile, config[KEY_OUTFILE],config[KEY_OUTDIR])
@@ -178,13 +168,25 @@ Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio
     config[KEY_QUERY_FASTA] = io.find_query_file(cwd, config[KEY_TEMPDIR], args.query)
 
     config[KEY_INPUT_COMPRESSION_TYPE] = io.quick_check_query_file(cwd, args.query, config[KEY_QUERY_FASTA])
+    duplicate_names = find_duplicate_names(config[KEY_QUERY_FASTA])
+    if duplicate_names:
+        listed = "".join(f"\t- {name} ({count} times)\n" for name,count in list(duplicate_names.items())[:10])
+        if len(duplicate_names) > 10:
+            listed += f"\t... and {len(duplicate_names) - 10} more\n"
+        sys.stderr.write(cyan(f"Warning: {len(duplicate_names)} sequence name(s) appear more than once in the query file. "
+                              "Only the first sequence with each name will be assigned. "
+                              "(Spaces and commas in names are treated as underscores when comparing.)\n") + listed)
+
+    # older data releases may still contain pangoLEARN models: these are ignored
+    data_checks.warn_if_pangolearn_models(config[KEY_DATADIR])
 
     if config[KEY_ANALYSIS_MODE] == "usher":
         # Find usher protobuf file (and if specified, assignment cache file too)
-        data_checks.get_datafiles(config[KEY_DATADIR],usher_files,config)
         if args.usher_protobuf:
             config[KEY_USHER_PB] = data_checks.check_file_arg(args.usher_protobuf, cwd, '--usher-tree')
             print(green(f"Using usher tree file {args.usher_protobuf}"))
+        else:
+            data_checks.get_datafiles(config[KEY_DATADIR],usher_files,config)
         if args.assignment_cache:
             config[KEY_ASSIGNMENT_CACHE] = data_checks.check_file_arg(args.assignment_cache, cwd, '--assignment-cache')
             print(green(f"Using assignment cache file {args.assignment_cache}"))
@@ -194,12 +196,7 @@ Finally, it is possible to skip the UShER/ pangoLEARN step by selecting "scorpio
         else:
             config[KEY_ASSIGNMENT_CACHE] = ""
 
-    elif config[KEY_ANALYSIS_MODE] == "pangolearn":
-        # find designation cache and the model files
-        data_checks.get_datafiles(config[KEY_DATADIR],pangolearn_files,config)
-        if args.use_assignment_cache or args.assignment_cache:
-            sys.stderr.write(cyan(f"Warning: --use-assignment-cache and --assignment-cache are ignored when --analysis-mode is 'fast' or 'pangolearn'.\n"))
-    
+
     preprocessing_snakefile = get_snakefile(thisdir,"preprocessing")
 
     if args.verbose:

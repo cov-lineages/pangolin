@@ -71,6 +71,22 @@ def get_datafiles(datadir,file_dict,config):
     print(green("****"))
 
 
+def warn_if_pangolearn_models(datadir):
+    """
+    Older pangolin-data releases shipped pangoLEARN model files alongside the UShER tree.
+    pangoLEARN is no longer supported, so warn that these are ignored and carry on.
+    """
+    found = []
+    for r,d,f in os.walk(datadir):
+        for fn in f:
+            if fn in PANGOLEARN_MODEL_FILES:
+                found.append(os.path.join(r, fn))
+    if found:
+        sys.stderr.write(cyan(f'Warning: ignoring pangoLEARN model files in datadir, pangoLEARN is no longer supported by pangolin:\n') +
+                         "".join(f"\t- {fn}\n" for fn in found))
+    return found
+
+
 def install_error(package, url):
     sys.stderr.write(cyan(f'Error: please install `{package}` with \n') +
                      f"pip install git+{url}\n")

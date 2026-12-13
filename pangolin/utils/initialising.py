@@ -25,7 +25,7 @@ import constellations
 
 def setup_config_dict(cwd):
     default_dict = {
-            KEY_ANALYSIS_MODE:"usher", #options: accurate, fast, usher, pangolearn
+            KEY_ANALYSIS_MODE:"usher", #options: usher (or accurate), scorpio
             
             KEY_DESIGNATION_CACHE: "",
 
@@ -44,8 +44,8 @@ def setup_config_dict(cwd):
             KEY_DATADIR:None,
 
             KEY_MAXAMBIG: 0.3,
-            KEY_TRIM_START:265, # where to pad to using datafunk
-            KEY_TRIM_END:29674, # where to pad after using datafunk
+            KEY_TRIM_START:266, # first reference position kept in the alignment (1-based, inclusive); before it is padded with N
+            KEY_TRIM_END:29674, # last reference position kept in the alignment (1-based, inclusive); after it is padded with N
             
             KEY_ALIAS_FILE: None,
 
@@ -73,22 +73,22 @@ def setup_config_dict(cwd):
 def set_up_analysis_mode(analysis_arg, default_mode):
     """
     the logic here 
-    - takes the default mode set in the config dict (accurate)
-    - it equates the usher arg to accurate arg and pangolearn to fast
-    - checks if incompatible flags were used (only one of accurate, fast or cache)
+    - takes the default mode set in the config dict (usher)
+    - equates the accurate arg to usher
     - overwrites default if any other analysis mode flagged
     - returns new analysis mode
     """
     
     analysis_mode = default_mode
     if analysis_arg:
-        if not analysis_arg in ["usher","pangolearn","fast","accurate","scorpio"]:
-            sys.stderr.write(cyan(f"Invalid `--analysis-mode` option specified: please select one of `fast`,`accurate`,`pangolearn`, `usher` or `scorpio`\n"))
+        if analysis_arg in ["pangolearn","fast"]:
+            sys.stderr.write(cyan(f"pangoLEARN (`--analysis-mode {analysis_arg}`) has been removed from pangolin. Please use `usher` (the default) instead.\n"))
+            sys.exit(-1)
+        if not analysis_arg in ["usher","accurate","scorpio"]:
+            sys.stderr.write(cyan(f"Invalid `--analysis-mode` option specified: please select one of `usher`, `accurate` or `scorpio`\n"))
             sys.exit(-1)
 
-        if analysis_arg in ['pangolearn','fast']:
-            analysis_mode = "pangolearn"
-        elif analysis_arg in ['usher','accurate']:
+        if analysis_arg in ['usher','accurate']:
             analysis_mode = "usher"
         elif analysis_arg == "scorpio":
             analysis_mode = "scorpio"
@@ -98,7 +98,7 @@ def set_up_analysis_mode(analysis_arg, default_mode):
 def get_snakefile(thisdir,analysis_mode):
     snakefile = ""
     if analysis_mode != "scorpio":
-        # in this case now, the snakefile used should be the name of the analysis mode (i.e. pangolearn, usher or preprocessing)
+        # in this case now, the snakefile used should be the name of the analysis mode (i.e. usher or preprocessing)
         snakefile = os.path.join(thisdir, 'scripts',f'{analysis_mode}.smk')
         if not os.path.exists(snakefile):
             sys.stderr.write(cyan(f'Error: cannot find Snakefile at {snakefile}. Check installation\n'))
@@ -184,10 +184,6 @@ def parse_qc_thresholds(maxambig, minlen, reference_fasta, config):
                 config[KEY_MAXAMBIG] = new_maxambig
         
     print(green(f"Maximum ambiguity allowed is {config[KEY_MAXAMBIG]}.\n****"))
-
-def print_ram_warning(analysis_mode):
-    if analysis_mode == "pangolearn":
-        print(cyan("Warning: pangoLEARN mode may use a significant amount of RAM, be aware that it will not suit every system."))
 
 def print_alias_file_exit(alias_file):
     with open(alias_file, 'r') as handle:
