@@ -28,6 +28,11 @@ jobs:
         run: cut -d, -f1,2 lineage_report.csv | diff - pangolin/test/test_seqs.assignments.csv
       - name: Run pangolin with test zip data
         run: pangolin pangolin/test/test_seqs.fasta.gz 2>&1 | tee pangolin_zip.log
+      - name: Run pangolin with comment lines before the first record
+        run: |
+          { printf ';comment line one\n;comment line two\n'; cat pangolin/test/test_seqs.fasta; } > commented.fasta
+          pangolin commented.fasta --outfile commented_report.csv 2>&1 | tee pangolin_commented.log
+          cut -d, -f1,2 commented_report.csv | diff - pangolin/test/test_seqs.assignments.csv
       - name: Run pangolin with test all cache data
         run: pangolin pangolin/test/all_bad_seqs.fasta 2>&1 | tee pangolin_all_bad.log
       - name: Run pangolin with test all bad data
