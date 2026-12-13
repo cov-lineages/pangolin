@@ -2,6 +2,7 @@ import sys
 import os
 from pangolin.utils.log_colours import green,cyan
 import select
+import Bio
 from Bio import SeqIO
 import gzip
 import lzma
@@ -10,6 +11,14 @@ import tempfile
 import shutil
 
 from pangolin.utils.config import *
+
+# Biopython 1.85+ rejects lines before the first '>' (e.g. ';' comment lines)
+# in the "fasta" format; "fasta-pearson", added in 1.85, skips them as "fasta"
+# did before.
+if tuple(int(x) for x in Bio.__version__.split(".")[:2]) >= (1, 85):
+    QUERY_FASTA_FORMAT = "fasta-pearson"
+else:
+    QUERY_FASTA_FORMAT = "fasta"
 
 def set_up_threads(threads,config):
     if threads:
@@ -76,7 +85,7 @@ def quick_check_query_file(cwd, query_arg, query):
         parse= True
         c = 0
         
-        for record in SeqIO.parse(query, "fasta"):
+        for record in SeqIO.parse(query, QUERY_FASTA_FORMAT):
             if parse == False:
                 break
             parse = False
